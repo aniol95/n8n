@@ -11,7 +11,7 @@ import {
 	type InstanceAiWorkflowAttachment,
 } from '@n8n/api-types';
 import { Logger } from '@n8n/backend-common';
-import { GlobalConfig, type AiConfig } from '@n8n/config';
+import { AgentsConfig, GlobalConfig, type AiConfig } from '@n8n/config';
 import { UserRepository, type User } from '@n8n/db';
 import { Service } from '@n8n/di';
 import {
@@ -30,6 +30,7 @@ import { hasGlobalScope } from '@n8n/permissions';
 import { getErrorMessage } from '@n8n/utils/errors/get-error-message';
 import { nanoid } from 'nanoid';
 
+import { AgentSandboxFilesService } from '@/modules/agents/agent-sandbox-files.service';
 import type {
 	SystemAgentAfterThreadDeletion,
 	SystemAgentProvider,
@@ -170,6 +171,8 @@ export class AssistantAgentProvider implements SystemAgentProvider<AssistantSand
 		private readonly userRepository: UserRepository,
 		private readonly turnOverrides: AssistantTurnOverrides,
 		private readonly telemetry: TelemetryProxy,
+		private readonly sandboxFiles: AgentSandboxFilesService,
+		private readonly agentsConfig: AgentsConfig,
 	) {
 		this.logger = logger.scoped('instance-ai');
 		this.aiConfig = globalConfig.ai;
@@ -331,6 +334,12 @@ export class AssistantAgentProvider implements SystemAgentProvider<AssistantSand
 		environment.context.storedFiles = {
 			read: async (fileId) => await turn.readFile(fileId),
 		};
+		// The same flag and import cap as the sandbox files of project agents.
+		if (await this.sandboxFiles.isEnabled()) {
+			environment.context.sandboxFileImport = {
+				maxBytes: this.agentsConfig.maxImportMb * 1024 * 1024,
+			};
+		}
 
 		let turnInput: AssistantTurnInput | undefined;
 		if (turn.type === 'start') {
