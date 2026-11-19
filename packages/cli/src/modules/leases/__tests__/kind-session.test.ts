@@ -93,6 +93,21 @@ describe('KindSession', () => {
 		expect(session.sessionId).toBe(second.id);
 	});
 
+	it('inserts a session on the next beat when the first insert fails', async () => {
+		vi.spyOn(Math, 'random').mockReturnValue(0.5);
+		sessions.insertSession.mockRejectedValueOnce(new Error('database unavailable'));
+
+		await expect(session.start()).rejects.toThrow('database unavailable');
+		expect(session.sessionId).toBeUndefined();
+
+		await vi.advanceTimersByTimeAsync(RENEW_SECONDS * 1000);
+
+		const [first, second] = insertedSessions();
+		expect(sessions.insertSession).toHaveBeenCalledTimes(2);
+		expect(second.id).not.toBe(first.id);
+		expect(session.sessionId).toBe(second.id);
+	});
+
 	it.each([
 		{ random: 0, delayMs: RENEW_SECONDS * 1000 * 0.9 },
 		{ random: 1, delayMs: RENEW_SECONDS * 1000 * 1.1 },
