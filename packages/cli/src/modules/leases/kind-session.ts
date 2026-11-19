@@ -50,6 +50,8 @@ export class KindSession {
 
 	private inFlightInsert: Promise<void> | undefined;
 
+	private readonly pendingDeletes = new Set<Promise<void>>();
+
 	constructor(private readonly deps: KindSessionDeps) {
 		this.leaseSeconds = deps.leaseSeconds;
 	}
@@ -87,17 +89,20 @@ export class KindSession {
 		await this.inFlightInsert?.catch(() => {});
 
 		const id = this.currentId;
-		if (id === undefined) return;
 		this.currentId = undefined;
-		try {
-			await this.deps.sessions.deleteSession(id, {});
-		} catch (error) {
-			this.deps.logger.warn('Failed to delete lease session', {
-				kind: this.deps.kind,
-				sessionId: id,
-				error,
-			});
+		if (id !== undefined) {
+			try {
+				await this.deps.sessions.deleteSession(id, {});
+			} catch (error) {
+				this.deps.logger.warn('Failed to delete lease session', {
+					kind: this.deps.kind,
+					sessionId: id,
+					error,
+				});
+			}
 		}
+
+		await Promise.all(this.pendingDeletes);
 	}
 
 	private async insertSession(): Promise<void> {
@@ -205,12 +210,16 @@ export class KindSession {
 	}
 
 	private deleteRow(id: string): void {
-		void this.deps.sessions.deleteSession(id, {}).catch((error: unknown) => {
-			this.deps.logger.warn('Failed to delete lease session', {
-				kind: this.deps.kind,
-				sessionId: id,
-				error,
-			});
-		});
+		const deleting = this.deps.sessions
+			.deleteSession(id, {})
+			.catch((error: unknown) => {
+				this.deps.logger.warn('Failed to delete lease session', {
+					kind: this.deps.kind,
+					sessionId: id,
+					error,
+				});
+			})
+			.finally(() => this.pendingDeletes.delete(deleting));
+		this.pendingDeletes.add(deleting);
 	}
 }

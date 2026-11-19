@@ -307,6 +307,31 @@ describe('KindSession', () => {
 		expect(sessions.deleteSession).toHaveBeenCalledWith(first.id, expect.anything());
 	});
 
+	it('waits for the delete of a lost session row when stopped', async () => {
+		let finishDelete: () => void = () => {};
+		sessions.deleteSession.mockImplementationOnce(
+			async () =>
+				await new Promise<void>((resolve) => {
+					finishDelete = resolve;
+				}),
+		);
+		await session.start();
+		now.mono += DEADLINE_MS + 1;
+		await vi.advanceTimersByTimeAsync(100);
+		expect(session.sessionId).toBeUndefined();
+
+		let stopped = false;
+		const stopping = session.stop().then(() => {
+			stopped = true;
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		expect(stopped).toBe(false);
+
+		finishDelete();
+		await stopping;
+		expect(stopped).toBe(true);
+	});
+
 	it('logs a failed delete of its session row and resolves when stopped', async () => {
 		await session.start();
 		sessions.deleteSession.mockRejectedValueOnce(new Error('database unavailable'));
