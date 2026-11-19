@@ -116,11 +116,6 @@ export class KindSession {
 			{},
 		);
 
-		if (this.stopped) {
-			await sessions.deleteSession(id, {});
-			return;
-		}
-
 		this.currentId = id;
 		this.sessionLeaseSeconds = leaseSeconds;
 		this.moveDeadlines(sentMono, sentWall, leaseSeconds);

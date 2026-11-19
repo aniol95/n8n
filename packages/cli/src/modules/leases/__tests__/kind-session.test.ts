@@ -17,6 +17,7 @@ describe('KindSession', () => {
 	let kinds: ReturnType<typeof mock<LeaseKindRepository>>;
 	let sessions: ReturnType<typeof mock<LeaseSessionRepository>>;
 	let session: KindSession;
+	let logger: ReturnType<typeof mock<Logger>>;
 
 	const insertedSessions = () =>
 		sessions.insertSession.mock.calls.map(([inserted]: [NewLeaseSession, unknown]) => inserted);
@@ -35,6 +36,7 @@ describe('KindSession', () => {
 		sessions.insertSession.mockResolvedValue();
 		sessions.renewLive.mockResolvedValue(true);
 		sessions.deleteSession.mockResolvedValue();
+		logger = mock<Logger>();
 		session = new KindSession({
 			kind: 'test-kind',
 			leaseSeconds: LEASE_SECONDS,
@@ -45,7 +47,7 @@ describe('KindSession', () => {
 			kinds,
 			sessions,
 			clock,
-			logger: mock<Logger>(),
+			logger,
 		});
 	});
 
@@ -267,5 +269,17 @@ describe('KindSession', () => {
 
 		expect(vi.getTimerCount()).toBe(0);
 		expect(sessions.deleteSession).toHaveBeenCalledWith(first.id, expect.anything());
+	});
+
+	it('logs a failed delete of its session row and resolves when stopped', async () => {
+		await session.start();
+		sessions.deleteSession.mockRejectedValueOnce(new Error('database unavailable'));
+
+		await expect(session.stop()).resolves.toBeUndefined();
+
+		expect(logger.warn).toHaveBeenCalledWith(
+			'Failed to delete lease session',
+			expect.objectContaining({ kind: 'test-kind' }),
+		);
 	});
 });
