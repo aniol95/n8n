@@ -46,7 +46,7 @@ export class KindSession {
 
 	private watchdogTimer: NodeJS.Timeout | undefined;
 
-	private inFlightBeat: Promise<void> | undefined;
+	private inFlightRenewal: Promise<void> | undefined;
 
 	private inFlightInsert: Promise<void> | undefined;
 
@@ -83,7 +83,6 @@ export class KindSession {
 		this.beatTimer = undefined;
 		this.watchdogTimer = undefined;
 
-		await this.inFlightBeat;
 		// A failed insert leaves no row to delete.
 		await this.inFlightInsert?.catch(() => {});
 
@@ -127,28 +126,31 @@ export class KindSession {
 		this.beatTimer = setTimeout(
 			() => {
 				this.beatTimer = undefined;
-				this.inFlightBeat = this.beat().finally(() => {
-					this.inFlightBeat = undefined;
-					this.scheduleBeat();
-				});
+				this.beat();
+				this.scheduleBeat();
 			},
 			this.deps.renewSeconds * 1000 * jitter,
 		);
 	}
 
-	private async beat(): Promise<void> {
+	private beat(): void {
 		if (this.stopped) return;
 
 		const id = this.currentId;
 		if (id === undefined) {
-			try {
-				await this.ensureSession();
-			} catch (error) {
+			void this.ensureSession().catch((error: unknown) => {
 				this.deps.logger.warn('Failed to start lease session', { kind: this.deps.kind, error });
-			}
+			});
 			return;
 		}
 
+		if (this.inFlightRenewal !== undefined) return;
+		this.inFlightRenewal = this.renew(id).finally(() => {
+			this.inFlightRenewal = undefined;
+		});
+	}
+
+	private async renew(id: string): Promise<void> {
 		const { clock, sessions } = this.deps;
 		const leaseSeconds = this.sessionLeaseSeconds;
 		const sentMono = clock.monotonicMs();

@@ -261,6 +261,27 @@ describe('KindSession', () => {
 		expect(sessions.deleteSession).toHaveBeenCalledWith(first.id, expect.anything());
 	});
 
+	it('inserts a new session on the next beat and stops when a renewal never finishes', async () => {
+		vi.spyOn(Math, 'random').mockReturnValue(0.5);
+		sessions.renewLive.mockImplementation(async () => await new Promise<boolean>(() => {}));
+		await session.start();
+		const [first] = insertedSessions();
+		await vi.advanceTimersByTimeAsync(RENEW_SECONDS * 1000);
+		expect(sessions.renewLive).toHaveBeenCalledTimes(1);
+
+		now.mono += DEADLINE_MS + 1;
+		await vi.advanceTimersByTimeAsync(100);
+		expect(session.sessionId).toBeUndefined();
+		expect(sessions.deleteSession).toHaveBeenCalledWith(first.id, expect.anything());
+
+		await vi.advanceTimersByTimeAsync(RENEW_SECONDS * 1000);
+
+		const [, second] = insertedSessions();
+		expect(second.id).not.toBe(first.id);
+		expect(session.sessionId).toBe(second.id);
+		await expect(session.stop()).resolves.toBeUndefined();
+	});
+
 	it('clears its timers and deletes its session row when stopped', async () => {
 		await session.start();
 		const [first] = insertedSessions();
