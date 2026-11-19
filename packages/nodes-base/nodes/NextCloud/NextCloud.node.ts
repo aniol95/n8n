@@ -19,7 +19,7 @@ import {
 import { URLSearchParams } from 'url';
 import { parseString } from 'xml2js';
 
-import { nextCloudApiRequest, webDavPath } from './GenericFunctions';
+import { nextCloudApiRequest, parseFolderList, webDavPath } from './GenericFunctions';
 import { wrapData } from '../../utils/utilities';
 
 export class NextCloud implements INodeType {
@@ -1398,74 +1398,8 @@ export class NextCloud implements INodeType {
 						});
 					}
 				} else if (resource === 'folder' && operation === 'list') {
-					const jsonResponseData: IDataObject = await new Promise((resolve, reject) => {
-						parseString(
-							responseData as string,
-							{
-								explicitArray: false,
-								tagNameProcessors: [sanitizeXmlName],
-								attrNameProcessors: [sanitizeXmlName],
-							},
-							(err, data) => {
-								if (err) {
-									return reject(err);
-								}
-								resolve(data as IDataObject);
-							},
-						);
-					});
-
-					const propNames: { [key: string]: string } = {
-						'd:getlastmodified': 'lastModified',
-						'd:getcontentlength': 'contentLength',
-						'd:getcontenttype': 'contentType',
-					};
-
-					if (
-						jsonResponseData['d:multistatus'] !== undefined &&
-						jsonResponseData['d:multistatus'] !== null &&
-						(jsonResponseData['d:multistatus'] as IDataObject)['d:response'] !== undefined &&
-						(jsonResponseData['d:multistatus'] as IDataObject)['d:response'] !== null
-					) {
-						let skippedFirst = false;
-						// @ts-ignore
-						if (Array.isArray(jsonResponseData['d:multistatus']['d:response'])) {
-							// @ts-ignore
-							for (const item of jsonResponseData['d:multistatus']['d:response']) {
-								if (!skippedFirst) {
-									skippedFirst = true;
-									continue;
-								}
-								const newItem: IDataObject = {};
-
-								newItem.path = item['d:href'].slice(19);
-
-								let props: IDataObject = {};
-								if (Array.isArray(item['d:propstat'])) {
-									props = item['d:propstat'][0]['d:prop'] as IDataObject;
-								} else {
-									props = item['d:propstat']['d:prop'] as IDataObject;
-								}
-
-								// Get the props and save them under a proper name
-								for (const propName of Object.keys(propNames)) {
-									if (props[propName] !== undefined) {
-										newItem[propNames[propName]] = props[propName];
-									}
-								}
-
-								if (props['d:resourcetype'] === '') {
-									newItem.type = 'file';
-								} else {
-									newItem.type = 'folder';
-								}
-								// @ts-ignore
-								newItem.eTag = props['d:getetag'].slice(1, -1);
-
-								returnData.push({ json: newItem, pairedItem: { item: i } });
-							}
-						}
-					}
+					const folderItems = await parseFolderList(responseData);
+					returnData.push(...folderItems.map((json) => ({ json, pairedItem: { item: i } })));
 				} else {
 					const executionData = this.helpers.constructExecutionMetaData(wrapData(responseData), {
 						itemData: { item: i },

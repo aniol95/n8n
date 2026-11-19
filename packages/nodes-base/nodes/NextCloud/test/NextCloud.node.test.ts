@@ -56,6 +56,18 @@ const webDavFolderListResponse = `<?xml version="1.0"?>
   </d:response>
 </d:multistatus>`;
 
+const webDavEncodedFolderListResponse = `<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+  <d:response>
+    <d:href>/remote.php/webdav/My%20Folder/</d:href>
+    <d:propstat><d:prop><d:getlastmodified>Mon, 01 Jan 2024</d:getlastmodified><d:resourcetype><d:collection /></d:resourcetype><d:getetag>"folder-etag"</d:getetag></d:prop></d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/remote.php/webdav/My%20Folder/a%20b.txt</d:href>
+    <d:propstat><d:prop><d:getlastmodified>Tue, 02 Jan 2024</d:getlastmodified><d:getcontentlength>1024</d:getcontentlength><d:getcontenttype>text/plain</d:getcontenttype><d:resourcetype></d:resourcetype><d:getetag>"file-etag"</d:getetag></d:prop></d:propstat>
+  </d:response>
+</d:multistatus>`;
+
 const webDavMissingFileIdResponse = `<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
   <d:response>
@@ -432,6 +444,33 @@ describe('NextCloud Node', () => {
 					},
 				],
 			]);
+		});
+
+		it('copies a listed file by the path that the folder list returns', async () => {
+			const list = buildExecuteFunctions({
+				parameters: { resource: 'folder', operation: 'list', path: '/My Folder' },
+			});
+			list.requestWithAuthentication.mockResolvedValue(webDavEncodedFolderListResponse);
+
+			const [[listedFile]] = await executeNode(list.executeFunctions);
+
+			expect(listedFile.json.path).toBe('My Folder/a b.txt');
+
+			const copy = buildExecuteFunctions({
+				parameters: {
+					resource: 'file',
+					operation: 'copy',
+					path: listedFile.json.path as string,
+					toPath: '/archive/a b.txt',
+				},
+			});
+			copy.requestWithAuthentication.mockResolvedValue({ status: 'copied' });
+
+			await executeNode(copy.executeFunctions);
+
+			const { uri } = requestOptions(copy.requestWithAuthentication);
+			expect(uri).toBe(webDavUri('My%20Folder/a%20b.txt'));
+			expect(uri).not.toContain('%2520');
 		});
 
 		it('copies a folder', async () => {
