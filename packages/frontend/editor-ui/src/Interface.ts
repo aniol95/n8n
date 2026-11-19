@@ -12,7 +12,7 @@ import type { ILogInStatus } from '@/features/settings/users/users.types';
 import type { NodeViewItemSection } from '@/features/shared/nodeCreator/views/viewsData';
 import type { CredentialPayload, IUsedCredential } from '@/features/credentials/credentials.types';
 import type { Scope, WorkflowSharingRole } from '@n8n/permissions';
-import type { NodeCreatorTag, IconName, BinaryMetadata } from '@n8n/design-system';
+import type { NodeCreatorTag, IconName, IconColor, BinaryMetadata } from '@n8n/design-system';
 import type { DisplayMode, ModalState, SlotResourcesListFilters } from '@n8n/frontend-module-sdk';
 import type {
 	GenericValue,
@@ -870,9 +870,11 @@ export interface IBounds {
 
 export interface ITab<Value extends string | number = string | number> {
 	value: Value;
-	label?: string;
+	label: string;
 	href?: string;
 	icon?: IconName;
+	iconPosition?: 'left' | 'right';
+	iconColor?: IconColor;
 	align?: 'right';
 	tooltip?: string;
 	notification?: boolean;
