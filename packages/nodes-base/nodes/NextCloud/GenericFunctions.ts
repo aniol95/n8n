@@ -53,7 +53,7 @@ export async function parseFolderList(xml: string): Promise<IDataObject[]> {
 			const eTag = props['d:getetag'];
 
 			return {
-				// Strip before decoding, so an encoded "/" in a name cannot become a separator.
+				// Nextcloud never encodes "/" in an href, so decoding the full path adds no separator.
 				path: decodePathValue(String(response['d:href']).replace(WEBDAV_ROOT, '')),
 				...Object.fromEntries(
 					Object.entries(propNames)

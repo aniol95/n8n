@@ -63,7 +63,7 @@ const webDavEncodedFolderListResponse = `<?xml version="1.0"?>
     <d:propstat><d:prop><d:getlastmodified>Mon, 01 Jan 2024</d:getlastmodified><d:resourcetype><d:collection /></d:resourcetype><d:getetag>"folder-etag"</d:getetag></d:prop></d:propstat>
   </d:response>
   <d:response>
-    <d:href>/remote.php/webdav/My%20Folder/a%20b.txt</d:href>
+    <d:href>/remote.php/webdav/My%20Folder/a%20b%23c%3f%25d%c3%a9.txt</d:href>
     <d:propstat><d:prop><d:getlastmodified>Tue, 02 Jan 2024</d:getlastmodified><d:getcontentlength>1024</d:getcontentlength><d:getcontenttype>text/plain</d:getcontenttype><d:resourcetype></d:resourcetype><d:getetag>"file-etag"</d:getetag></d:prop></d:propstat>
   </d:response>
 </d:multistatus>`;
@@ -454,7 +454,7 @@ describe('NextCloud Node', () => {
 
 			const [[listedFile]] = await executeNode(list.executeFunctions);
 
-			expect(listedFile.json.path).toBe('My Folder/a b.txt');
+			expect(listedFile.json.path).toBe('My Folder/a b#c?%dé.txt');
 
 			const copy = buildExecuteFunctions({
 				parameters: {
@@ -469,7 +469,7 @@ describe('NextCloud Node', () => {
 			await executeNode(copy.executeFunctions);
 
 			const { uri } = requestOptions(copy.requestWithAuthentication);
-			expect(uri).toBe(webDavUri('My%20Folder/a%20b.txt'));
+			expect(uri).toBe(webDavUri('My%20Folder/a%20b%23c%3F%25d%C3%A9.txt'));
 			expect(uri).not.toContain('%2520');
 		});
 
