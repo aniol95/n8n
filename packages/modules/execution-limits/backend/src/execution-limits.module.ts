@@ -15,8 +15,9 @@ export class ExecutionLimitsModule implements ModuleInterface {
 	}
 
 	async entities() {
+		const { ExecutionLimitAudit } = await import('./execution-limit-audit.entity.js');
 		const { ProjectExecutionLimit } = await import('./project-execution-limit.entity.js');
 
-		return [ProjectExecutionLimit];
+		return [ProjectExecutionLimit, ExecutionLimitAudit];
 	}
 }
