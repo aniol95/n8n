@@ -4,8 +4,7 @@ import type { LeaseKindRepository, LeaseSessionRepository } from '@n8n/db';
 import { UnexpectedError } from '@n8n/errors';
 import type { Lease, LeaseKindOptions, LeaseProvider, LeaseSource, LeaseStatus } from '@n8n/leases';
 
-import type { LeaseTransaction } from '@/services/durable-lease.service';
-
+import type { LeaseTransaction } from './durable-lease.service';
 import { KindSession, type SessionClock } from './kind-session';
 import { assertLeaseTimings } from './lease-timings';
 
