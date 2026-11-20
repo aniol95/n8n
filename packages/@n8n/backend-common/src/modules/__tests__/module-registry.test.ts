@@ -37,6 +37,7 @@ describe('eligibleModules', () => {
 		const eligible = Container.get(ModuleRegistry).eligibleModules;
 		expect(eligible).not.toContain('engine-v2');
 		expect(eligible).not.toContain('execution-ledger');
+		expect(eligible).not.toContain('leases');
 	});
 
 	it('should include execution-ledger when N8N_ENABLED_MODULES names it', () => {
